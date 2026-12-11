@@ -1,14 +1,18 @@
 # GNSS masks + SC feature data for cloud training
 
 This package ships the data needed to reproduce the latest experiments in
-`docs/SC_调参记录.md` (rounds 11 & 12): the single-channel PNG mask images and
-the GNSS feature / label CSVs they consume. RGB frames, the LOS/NLOS H5
-index, and training code are **not** included here — obtain them from the
-full cloud-training bundle if you need a from-scratch run.
+`docs/SC_调参记录.md` (rounds 11 & 12) and to run the direction-distribution
+training from scratch on a cloud machine: the single-channel PNG mask images,
+the GNSS feature / label CSVs, the LOS/NLOS H5 satellite index, and the
+per-run `epoch_images.csv` frame index. RGB frames and training code are
+**not** included here — clone the main project repo for the `src/` scripts.
 
 - Masks: `masks/` (9,518 PNGs, ordinary git)
 - GNSS features & labels: `datasets/feature/...` and `output/...` (two feature
   CSVs are stored with **Git LFS** because they exceed GitHub's 100 MB limit)
+- LOS/NLOS satellite index: `datasets/LOS_NLOS/video_results_*.h5` (5 files,
+  ordinary git — every file is under 100 MB)
+- Frame index: `raw_epoch_frames/<run>/epoch_images.csv` (5 files, ordinary git)
 
 ## 1. Mask images
 
@@ -71,6 +75,57 @@ output/sc_rho_labels_axis_parallel_jiale_weight_f9p_sd/
   the two days. Both use `lambda_theta=20`, axis-parallel `rho_min_ENU`
   labels, and the whitened-observation direction space.
 
+## 3. LOS/NLOS H5 satellite index + frame index
+
+`build_dd_data` / `index_raw_epoch_frames` (`src/train_hu2026_dirichlet.py`)
+requires, for every acquisition run `<run>`:
+
+- `datasets/LOS_NLOS/video_results_<run>.h5` — per-satellite metadata
+  (`sat_prn`, `panorama_x/y`, `panorama_valid`, `is_nlos`, `nlos_type`).
+  Required even with `--image-source mask`; a missing file ⇒ that run's frames
+  are skipped ⇒ `ValueError: insufficient complete DD image-matched epochs`.
+- `raw_epoch_frames/<run>/epoch_images.csv` — maps each frame's GPS second to
+  its file name, used to join feature rows to image rows.
+
+```
+datasets/LOS_NLOS/
+  video_results_20260422_09444408.h5   ( 6.00 MB)
+  video_results_20260422_09525300.h5   ( 0.11 MB)
+  video_results_20260422_09535502.h5   (67.00 MB)
+  video_results_20260423_09025315.h5   (67.11 MB)
+  video_results_20260423_10144359.h5   ( 9.64 MB)
+raw_epoch_frames/
+  20260422_09444408/epoch_images.csv
+  20260422_09525300/epoch_images.csv
+  20260422_09535502/epoch_images.csv
+  20260423_09025315/epoch_images.csv
+  20260423_10144359/epoch_images.csv
+```
+
+All 10 files are ordinary git (no LFS — largest is 67 MB). SHA-256 manifest:
+`SHA256SUMS_h5_epochimages.csv` (columns: `sha256,path`; paths relative to the
+repo root, forward slashes).
+
+> The source project's `datasets/LOS_NLOS/` also holds 3 unrelated
+> `urbannav_*.h5` files; they are **not** shipped here because the training
+> code only loads `video_results_<run>.h5`.
+
+## 4. Run training from the clone
+
+After cloning (and `git lfs pull`), point the three data roots at the repo.
+The `datasets/feature/...`, `output/sc_rho_labels/...`, `datasets/LOS_NLOS/`,
+and `raw_epoch_frames/` layouts mirror the original project, so relative paths
+work if you run the script with the repo root as the working directory:
+
+```bash
+python train_dd_direction_spherical_cauchy_kl_angle_reg.py \
+  --image-source mask \
+  --mask-root   /path/to/sc_data/masks \
+  --image-root  /path/to/sc_data/raw_epoch_frames \
+  --h5-dir      /path/to/sc_data/datasets/LOS_NLOS \
+  ...
+```
+
 ## Clone
 
 The large feature CSVs require Git LFS. On the cloud machine:
@@ -86,9 +141,11 @@ git lfs pull
 A shallow clone is fine: `git clone --depth 1 https://github.com/asdassdgkjhk/abpl_sc_data.git sc_data`.
 
 > GitHub free-tier LFS includes 1 GiB storage and 1 GiB bandwidth per month.
-> This repo uses ~286 MiB of LFS storage; each full clone/pull consumes the
-> same amount of LFS bandwidth. If you hit the bandwidth cap, either wait for
-> the monthly reset or purchase a GitHub LFS data pack.
+> This repo uses ~286 MiB of LFS storage (only the two feature CSVs); each
+> full clone/pull consumes the same amount of LFS bandwidth. The ~150 MB of H5
+> files and all masks / CSVs are ordinary git and do **not** count against the
+> LFS quota. If you hit the LFS bandwidth cap, either wait for the monthly
+> reset or purchase a GitHub LFS data pack.
 
 ## Verify integrity
 
@@ -123,5 +180,22 @@ for sha, rel in csv.reader(open('SHA256SUMS_gnss_features.csv', encoding='utf-8'
     h = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
     if h != sha: print('MISMATCH', rel); ok = False
 print('SHA256 gnss OK' if ok else 'FAILED')
+"
+```
+
+H5 satellite index + frame index (ordinary git — no `git lfs pull` needed):
+
+```bash
+python -c "
+import csv, hashlib
+from pathlib import Path
+ok = True
+for sha, rel in csv.reader(open('SHA256SUMS_h5_epochimages.csv', encoding='utf-8')):
+    if sha == 'sha256': continue
+    if not Path(rel).exists():
+        print('MISSING', rel); ok = False; continue
+    h = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
+    if h != sha: print('MISMATCH', rel); ok = False
+print('SHA256 h5+epochimages OK' if ok else 'FAILED')
 "
 ```

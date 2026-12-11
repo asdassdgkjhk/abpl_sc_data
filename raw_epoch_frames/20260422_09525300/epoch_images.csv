@@ -1,0 +1,8 @@
+ObsGPSTime,FrameIndex,VideoFrameIndex,VideoOffsetS,FisheyeFile,PanoramaFile,PanoramaModel,CameraYawDeg
+2026-04-22 01:53:11.006,1,1,0.006000,fisheye/frame_0001.png,panorama/frame_0001.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:12.006,2,30,1.006000,fisheye/frame_0002.png,panorama/frame_0002.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:13.006,3,58,2.006000,fisheye/frame_0003.png,panorama/frame_0003.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:14.006,4,87,3.006000,fisheye/frame_0004.png,panorama/frame_0004.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:15.006,5,115,4.006000,fisheye/frame_0005.png,panorama/frame_0005.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:16.006,6,144,5.006000,fisheye/frame_0006.png,panorama/frame_0006.png,fixed_k_center_r395_heading_centered,271
+2026-04-22 01:53:17.006,7,173,6.006000,fisheye/frame_0007.png,panorama/frame_0007.png,fixed_k_center_r395_heading_centered,271
